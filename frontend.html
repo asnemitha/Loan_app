@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Loan Application System with AI Chatbot</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Configure Tailwind and Font -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        'primary': '#ec4899', // Pink
+                        'secondary': '#fbcfe8',
+                        'accent': '#f472b6',
+                        'chat-bg': '#f3f4f6',
+                        'user-bubble': '#ec4899',
+                        'bot-bubble': '#ffffff',
+                    }
+                }
+            }
+        }
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Custom scrollbar style for the chat window */
+        #chat-history {
+            height: 300px;
+            overflow-y: auto;
+        }
+        #chat-history::-webkit-scrollbar {
+            width: 6px;
+        }
+        #chat-history::-webkit-scrollbar-thumb {
+            background: #f472b6;
+            border-radius: 3px;
+        }
+        #chat-history::-webkit-scrollbar-track {
+            background: #fbcfe8;
+        }
+    </style>
+</head>
+
+<body class="bg-gray-100 font-sans p-4 min-h-screen flex items-center justify-center">
+
+    <!-- Main Content Container (Flex container for Loan Form and Chatbot) -->
+    <div class="w-full max-w-5xl bg-white shadow-2xl rounded-xl overflow-hidden my-8 lg:flex">
+        
+        <!-- Left: Loan Application Form -->
+        <div class="lg:w-2/3 p-6 md:p-8 space-y-8">
+            <header class="bg-primary text-white p-6 rounded-t-xl lg:rounded-tr-none text-center">
+                <h1 class="text-3xl font-bold">Loan Services & Calculator</h1>
+            </header>
+            
+            <section id="loan-application-form" class="bg-white p-4 rounded-lg shadow-lg border border-gray-200">
+                <h2 class="text-2xl font-semibold text-gray-800 mb-6">Apply for a Loan & Calculate Interest</h2>
+                
+                <!-- Loan Form (Simplified for space) -->
+                <form id="loanForm" class="space-y-4">
+                    <fieldset class="border border-gray-300 p-4 rounded-lg space-y-3">
+                        <legend class="text-lg font-medium text-accent px-2">Personal Details</legend>
+                        <input type="text" id="fullName" name="fullName" required placeholder="Full Name"
+                               class="w-full p-2 border border-gray-300 rounded-lg focus:ring-accent focus:border-accent transition duration-150">
+                        <input type="email" id="email" name="email" required placeholder="Email Address"
+                               class="w-full p-2 border border-gray-300 rounded-lg focus:ring-accent focus:border-accent transition duration-150">
+                    </fieldset>
+
+                    <fieldset class="border border-gray-300 p-4 rounded-lg space-y-3">
+                        <legend class="text-lg font-medium text-accent px-2">Loan Details</legend>
+                        <select id="loanType" name="loanType" class="w-full p-2 border border-gray-300 rounded-lg bg-white focus:ring-accent focus:border-accent transition duration-150">
+                            <option value="personal">Personal Loan (8% APR)</option>
+                            <option value="home">Home Loan (5% APR)</option>
+                        </select>
+                        <input type="number" id="loanAmount" name="loanAmount" min="1000" required value="10000" placeholder="Loan Amount (₹)"
+                               class="w-full p-2 border border-gray-300 rounded-lg focus:ring-accent focus:border-accent transition duration-150">
+                        <input type="number" id="loanDuration" name="loanDuration" min="6" max="120" required value="36" placeholder="Duration (Months)"
+                               class="w-full p-2 border border-gray-300 rounded-lg focus:ring-accent focus:border-accent transition duration-150">
+                    </fieldset>
+                    
+                    <button type="submit" class="w-full bg-primary text-white py-3 px-4 rounded-lg font-bold shadow-md hover:bg-accent transition duration-200 ease-in-out transform hover:scale-[1.01]">
+                        Submit Application & Calculate
+                    </button>
+                </form>
+                
+                <div id="responseMessage" class="mt-4 p-3 bg-green-100 text-green-800 rounded-lg hidden font-semibold" role="alert"></div>
+            </section>
+        </div>
+        
+        <!-- Right: AI Chatbot Interface -->
+        <div class="lg:w-1/3 bg-chat-bg border-l border-gray-200 p-4 flex flex-col">
+            <div class="text-center pb-4 border-b border-gray-300">
+                <h3 class="text-xl font-bold text-gray-800">Finance Assistant Bot</h3>
+                <p class="text-sm text-gray-500">Ask about loans, rates, or financial terms.</p>
+            </div>
+            
+            <!-- Chat History Display -->
+            <div id="chat-history" class="flex-grow p-2 space-y-3 mt-4">
+                <!-- Initial Bot Message -->
+                <div class="flex justify-start">
+                    <div class="bg-bot-bubble max-w-xs lg:max-w-full xl:max-w-xs p-3 rounded-xl rounded-tl-sm shadow-md text-gray-800">
+                        Hello! I am your AI financial assistant. How can I help you with your loan questions today?
+                    </div>
+                </div>
+                <!-- Chat messages will be dynamically added here -->
+            </div>
+
+            <!-- Chat Input Form -->
+            <form id="chat-form" class="pt-4 border-t border-gray-300 flex space-x-2">
+                <input type="text" id="chat-input" placeholder="Type your message..." required 
+                       class="flex-grow p-2 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary transition duration-150">
+                <button type="submit" id="send-button"
+                        class="bg-primary text-white p-2 rounded-lg font-bold hover:bg-accent transition duration-150 disabled:opacity-50">
+                    Send
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const loanForm = document.getElementById('loanForm');
+            const responseMessage = document.getElementById('responseMessage');
+            const chatForm = document.getElementById('chat-form');
+            const chatHistory = document.getElementById('chat-history');
+            const chatInput = document.getElementById('chat-input');
+            const sendButton = document.getElementById('send-button');
+            const loanTypes = {
+                'personal': 0.08,
+                'home': 0.05,
+                'auto': 0.07
+            };
+            
+            // --- Loan Calculation Logic (Original Functionality) ---
+            loanForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+                
+                const amount = parseFloat(document.getElementById('loanAmount').value);
+                const duration = parseFloat(document.getElementById('loanDuration').value);
+                const type = document.getElementById('loanType').value;
+                const name = document.getElementById('fullName').value;
+
+                const annualRate = loanTypes[type] || 0.08; 
+                const monthlyRate = annualRate / 12;
+                const numPayments = duration;
+
+                let monthlyPayment = 0;
+                let totalPayment = 0;
+                let totalInterest = 0;
+
+                if (monthlyRate > 0) {
+                    monthlyPayment = amount * monthlyRate * Math.pow(1 + monthlyRate, numPayments) / (Math.pow(1 + monthlyRate, numPayments) - 1);
+                } else {
+                    // Simple calculation if rate is zero, though unlikely
+                    monthlyPayment = amount / numPayments;
+                }
+
+                totalPayment = monthlyPayment * numPayments;
+                totalInterest = totalPayment - amount;
+
+                // Format results
+                const formatCurrency = (value) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(value);
+
+                responseMessage.innerHTML = `
+                    <p class="font-bold">Application Submitted for ${name}!</p>
+                    <p>Estimated Results for a ${type.toUpperCase()} Loan:</p>
+                    <ul>
+                        <li><span class="font-semibold">Loan Amount:</span> ${formatCurrency(amount)}</li>
+                        <li><span class="font-semibold">Duration:</span> ${duration} Months</li>
+                        <li><span class="font-semibold">Monthly Payment:</span> ${formatCurrency(monthlyPayment)}</li>
+                        <li><span class="font-semibold">Total Interest:</span> ${formatCurrency(totalInterest)}</li>
+                        <li><span class="font-semibold">Total Repayment:</span> ${formatCurrency(totalPayment)}</li>
+                    </ul>
+                `;
+                responseMessage.classList.remove('hidden', 'bg-red-100', 'text-red-800');
+                responseMessage.classList.add('bg-green-100', 'text-green-800');
+            });
+            
+            // --- Chatbot Logic (New Functionality) ---
+
+            /**
+             * Adds a message bubble to the chat history.
+             * @param {string} message - The text content of the message.
+             * @param {string} sender - 'user' or 'bot'.
+             */
+            function addMessage(message, sender) {
+                const messageContainer = document.createElement('div');
+                messageContainer.className = `flex ${sender === 'user' ? 'justify-end' : 'justify-start'}`;
+
+                const bubble = document.createElement('div');
+                bubble.className = `max-w-xs lg:max-w-full xl:max-w-xs p-3 rounded-xl shadow-md text-sm ${
+                    sender === 'user' 
+                        ? 'bg-user-bubble text-white rounded-br-sm' 
+                        : 'bg-bot-bubble text-gray-800 rounded-tl-sm border border-gray-200'
+                }`;
+                bubble.textContent = message;
+
+                messageContainer.appendChild(bubble);
+                chatHistory.appendChild(messageContainer);
+                
+                // Scroll to the bottom to see the new message
+                chatHistory.scrollTop = chatHistory.scrollHeight;
+            }
+
+            /**
+             * Sends the user's message to the Python Flask backend API.
+             * @param {string} message - The user's input message.
+             */
+            async function sendMessageToBot(message) {
+                // Display user message immediately
+                addMessage(message, 'user');
+
+                // Add a temporary loading message
+                const loadingMessage = document.createElement('div');
+                loadingMessage.id = 'loading-indicator';
+                addMessage("Bot is typing...", 'bot');
+                
+                // Disable input and button while waiting
+                chatInput.disabled = true;
+                sendButton.disabled = true;
+
+                try {
+                    // NOTE: This URL must match the Flask server address and port.
+                    const backendUrl = 'http://127.0.0.1:5000/chat';
+                    const response = await fetch(backendUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({ message: message })
+                    });
+
+                    // Remove the "Bot is typing..." message
+                    const loadingIndicator = document.getElementById('loading-indicator');
+                    if(loadingIndicator) loadingIndicator.parentElement.remove(); // Remove the parent div of the loading bubble
+                    
+                    if (!response.ok) {
+                        // Handle server errors (e.g., 404, 500)
+                        const errorData = await response.json();
+                        addMessage(`Error: ${errorData.error || 'Could not reach the server.'}`, 'bot');
+                        return;
+                    }
+
+                    const data = await response.json();
+                    const botResponse = data.response;
+
+                    // Display bot's final response
+                    addMessage(botResponse, 'bot');
+
+                } catch (error) {
+                    console.error('Fetch error:', error);
+                    // Remove the "Bot is typing..." message
+                    const loadingIndicator = document.getElementById('loading-indicator');
+                    if(loadingIndicator) loadingIndicator.parentElement.remove(); 
+                    
+                    // Display a user-friendly error
+                    addMessage("Connection Error: Could not connect to the AI service. Is the Python backend running at http://127.0.0.1:5000?", 'bot');
+                } finally {
+                    // Re-enable input and button
+                    chatInput.disabled = false;
+                    sendButton.disabled = false;
+                    chatInput.focus();
+                }
+            }
+
+            // Chat Form Submission Handler
+            chatForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+                const message = chatInput.value.trim();
+                
+                if (message) {
+                    sendMessageToBot(message);
+                    chatInput.value = ''; // Clear the input field
+                }
+            });
+            
+            // Initial focus on the chat input
+            chatInput.focus();
+        });
+    </script>
+</body>
+</html>
